@@ -1,0 +1,429 @@
+/* Recipe Book Manager — Standalone Styles */
+
+:root {
+    --primary: #0073aa;
+    --primary-hover: #005a87;
+    --success: #00a32a;
+    --success-hover: #008a22;
+    --danger: #dc3232;
+    --danger-hover: #a00;
+    --purple: #826eb4;
+    --purple-hover: #6b5a9a;
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --surface-alt: #f9f9f9;
+    --border: #e5e5e5;
+    --text: #333333;
+    --text-muted: #666666;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+}
+
+/* ============================================
+   TOP NAVIGATION
+   ============================================ */
+
+.top-nav {
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.top-nav-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 20px;
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand {
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
+.nav-toggle {
+    display: none;
+    background: transparent;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 4px;
+    padding: 6px 11px;
+    font-size: 18px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.nav-links a {
+    color: rgba(255, 255, 255, 0.9);
+    text-decoration: none;
+    padding: 8px 13px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background 0.2s, color 0.2s;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.nav-logout-form {
+    margin: 0 0 0 6px;
+    display: inline-flex;
+}
+
+.btn-nav-logout {
+    background: rgba(0, 0, 0, 0.2);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 4px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0;
+    cursor: pointer;
+}
+
+.btn-nav-logout:hover {
+    background: rgba(0, 0, 0, 0.35);
+    transform: none;
+}
+
+/* ============================================
+   LAYOUT & CONTAINERS
+   ============================================ */
+
+.page-wrapper {
+    max-width: 1240px;
+    margin: 24px auto;
+    padding: 0 20px 40px;
+}
+
+.app-container {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 30px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.app-container h2,
+.auth-card h2 {
+    color: var(--text);
+    margin: 0 0 22px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--primary);
+}
+
+.app-container h3 {
+    color: #555;
+    margin-top: 24px;
+    margin-bottom: 14px;
+}
+
+.helper-text {
+    font-size: 15px;
+    color: var(--text-muted);
+    font-style: italic;
+    margin: 0 0 20px;
+    padding: 10px 14px;
+    background: #f0f8ff;
+    border-left: 4px solid var(--primary);
+    border-radius: 4px;
+}
+
+/* ============================================
+   AUTH & SETTINGS
+   ============================================ */
+
+.auth-card {
+    max-width: 440px;
+    margin: 60px auto;
+    padding: 32px;
+    background: var(--surface);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 24px;
+}
+
+.card-section {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 22px;
+}
+
+.card-section h3 {
+    margin-top: 0;
+}
+
+.stats-list {
+    margin: 0;
+}
+
+.stats-list div {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.stats-list div:last-child {
+    border-bottom: none;
+}
+
+.stats-list dt {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.stats-list dd {
+    margin: 0;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+/* ============================================
+   FORMS & BUTTONS
+   ============================================ */
+
+.form-group {
+    margin-bottom: 18px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    color: var(--text);
+    font-size: 14px;
+}
+
+.form-group input[type="text"],
+.form-group input[type="password"],
+.form-group input[type="number"],
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d5d8dc;
+    border-radius: 4px;
+    font-size: 15px;
+    font-family: inherit;
+    background: #ffffff;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(0, 115, 170, 0.12);
+}
+
+.checkbox-label {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500 !important;
+    cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: auto;
+}
+
+.btn,
+button {
+    padding: 10px 20px;
+    background: var(--primary);
+    color: #ffffff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 500;
+    transition: background 0.2s, transform 0.1s;
+}
+
+.btn:hover,
+button:hover {
+    background: var(--primary-hover);
+    transform: translateY(-1px);
+}
+
+.btn:active,
+button:active {
+    transform: translateY(0);
+}
+
+.btn-success {
+    background: var(--success);
+}
+
+.btn-success:hover {
+    background: var(--success-hover);
+}
+
+.btn-danger {
+    background: var(--danger);
+}
+
+.btn-danger:hover {
+    background: var(--danger-hover);
+}
+
+.btn-purple {
+    background: var(--purple);
+}
+
+.btn-purple:hover {
+    background: var(--purple-hover);
+}
+
+.btn-block {
+    width: 100%;
+}
+
+/* ============================================
+   MESSAGES & PLACEHOLDERS
+   ============================================ */
+
+.flash-container {
+    margin-bottom: 18px;
+}
+
+.message {
+    padding: 12px 18px;
+    margin-bottom: 12px;
+    border-radius: 4px;
+    font-weight: 500;
+    font-size: 14px;
+}
+
+.message.success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.message.error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.message.info {
+    background: #e8f4f8;
+    color: #0c5460;
+    border: 1px solid #bee5eb;
+}
+
+.placeholder-box {
+    padding: 28px;
+    background: var(--surface-alt);
+    border: 2px dashed #cbd5e1;
+    border-radius: 8px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.phase-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #e8f4f8;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+}
+
+/* ============================================
+   RESPONSIVE
+   ============================================ */
+
+@media screen and (max-width: 768px) {
+    .top-nav-inner {
+        flex-wrap: wrap;
+        padding: 10px 16px;
+    }
+
+    .nav-toggle {
+        display: inline-block;
+    }
+
+    .nav-links {
+        display: none;
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 0 6px;
+        gap: 4px;
+    }
+
+    .nav-links.open {
+        display: flex;
+    }
+
+    .nav-logout-form {
+        margin: 6px 0 0;
+    }
+
+    .btn-nav-logout {
+        width: 100%;
+    }
+
+    .page-wrapper {
+        padding: 0 12px 30px;
+        margin: 14px auto;
+    }
+
+    .app-container {
+        padding: 18px;
+    }
+
+    .auth-card {
+        margin: 24px auto;
+        padding: 22px;
+    }
+}

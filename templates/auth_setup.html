@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Initial Setup{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+    <h2>Welcome to Recipe Manager</h2>
+    <p class="helper-text">
+        Set a shared password to protect your self-hosted Recipe Manager instance.
+        You can change this password anytime in Settings.
+    </p>
+
+    {% if error %}
+        <div class="message error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('auth.setup') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-group">
+            <label for="password">Shared Password (min {{ min_len }} characters)</label>
+            <input type="password" id="password" name="password" minlength="{{ min_len }}" required autofocus autocomplete="new-password">
+        </div>
+
+        <div class="form-group">
+            <label for="confirm_password">Confirm Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" minlength="{{ min_len }}" required autocomplete="new-password">
+        </div>
+
+        <button type="submit" class="btn btn-success btn-block">Set Password &amp; Continue</button>
+    </form>
+</div>
+{% endblock %}

@@ -21,29 +21,7 @@ def health():
 
 @bp.route("/")
 def index():
-    return redirect(url_for("main.recipes_list"))
-
-
-@bp.route("/recipes")
-def recipes_list():
-    return render_template(
-        "placeholder.html",
-        active_nav="recipes",
-        page_title="My Recipes",
-        phase_label="Phase 3",
-        description="Browse, search, view, scale, edit, print, and delete your recipes.",
-    )
-
-
-@bp.route("/recipes/new")
-def recipe_create():
-    return render_template(
-        "placeholder.html",
-        active_nav="create_recipe",
-        page_title="Create Recipe",
-        phase_label="Phase 3",
-        description="Build recipes with auto-calculated nutrition/cost and drag-to-reorder steps.",
-    )
+    return redirect(url_for("recipes.recipes_list"))
 
 
 @bp.route("/pantry")

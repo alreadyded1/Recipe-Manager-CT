@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}My Recipes{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <div class="page-header-row">
+        <h2>My Recipes <span id="recipes-count" class="count-badge">({{ recipes|length }})</span></h2>
+        <div class="page-header-actions">
+            <div class="search-box">
+                <input type="search" id="recipe-search" placeholder="Search recipes..." aria-label="Search recipes">
+            </div>
+            <a href="{{ url_for('recipes.recipe_create') }}" class="btn btn-success btn-link">+ New Recipe</a>
+        </div>
+    </div>
+
+    <div id="recipes-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <div class="table-responsive">
+        <table class="data-table" id="recipes-table" {% if not recipes %}hidden{% endif %}>
+            <thead>
+                <tr>
+                    <th>Recipe Name</th>
+                    <th>Servings</th>
+                    <th>Calories / Serving</th>
+                    <th>Cost / Serving</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="recipes-tbody"></tbody>
+        </table>
+    </div>
+
+    <p id="recipes-empty" class="empty-state" {% if recipes %}hidden{% endif %}>
+        You haven't created any recipes yet. Click <strong>+ New Recipe</strong> to add your first one!
+    </p>
+
+    <section id="recipe-details" class="recipe-details-card" hidden>
+        <div class="recipe-details-header">
+            <h3 id="detail-recipe-name"></h3>
+            <div class="recipe-details-header-actions">
+                <a id="detail-edit-link" href="#" class="btn btn-sm btn-primary btn-link">Edit</a>
+                <a id="detail-print-link" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-purple btn-link">Print</a>
+                <button type="button" id="close-details" class="btn btn-sm btn-secondary">Close</button>
+            </div>
+        </div>
+
+        <div class="recipe-scaling">
+            <label for="scaled-servings">Servings:</label>
+            <button type="button" id="decrease-servings" class="serving-adjuster" aria-label="Decrease servings">&minus;</button>
+            <input type="number" id="scaled-servings" min="1" value="1" readonly>
+            <button type="button" id="increase-servings" class="serving-adjuster" aria-label="Increase servings">+</button>
+            <span id="original-servings-note">(Original: <strong id="original-servings-display">1</strong>)</span>
+            <button type="button" id="reset-servings" class="btn btn-sm btn-secondary" hidden>Reset</button>
+        </div>
+
+        <div class="recipe-summary-boxes">
+            <div class="recipe-cost-display">
+                <p><strong>Total Recipe Cost:</strong> $<span id="detail-total-cost">0.00</span></p>
+                <p><strong>Cost per Serving:</strong> $<span id="detail-cost-serving">0.00</span></p>
+            </div>
+            <div class="recipe-nutrition-display">
+                <p><strong>Total Calories:</strong> <span id="detail-total-calories">0.00</span> &nbsp;|&nbsp; <strong>Per Serving:</strong> <span id="detail-calories-serving">0.00</span></p>
+                <p>
+                    <strong>Per Serving Macros:</strong>
+                    <span id="detail-protein-serving">0.0</span>g protein &middot;
+                    <span id="detail-carbs-serving">0.0</span>g carbs &middot;
+                    <span id="detail-sugar-serving">0.0</span>g sugar
+                </p>
+            </div>
+        </div>
+
+        <div id="detail-notes-section" class="recipe-notes-box" hidden>
+            <h4>Notes</h4>
+            <p id="detail-notes"></p>
+        </div>
+
+        <h4>Ingredients</h4>
+        <ul id="detail-ingredients" class="detail-list"></ul>
+
+        <h4>Instructions</h4>
+        <ol id="detail-instructions" class="detail-steps-list"></ol>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.INITIAL_RECIPES = {{ recipes | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/recipes_list.js') }}"></script>
+{% endblock %}

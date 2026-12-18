@@ -12,11 +12,11 @@
     {% if is_authenticated %}
     <header class="top-nav">
         <div class="top-nav-inner">
-            <a class="brand" href="{{ url_for('main.recipes_list') }}">Recipe Manager</a>
+            <a class="brand" href="{{ url_for('recipes.recipes_list') }}">Recipe Manager</a>
             <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle menu" aria-expanded="false">&#9776;</button>
             <nav class="nav-links" id="nav-links">
-                <a href="{{ url_for('main.recipes_list') }}" class="{% if active_nav == 'recipes' %}active{% endif %}">My Recipes</a>
-                <a href="{{ url_for('main.recipe_create') }}" class="{% if active_nav == 'create_recipe' %}active{% endif %}">Create Recipe</a>
+                <a href="{{ url_for('recipes.recipes_list') }}" class="{% if active_nav == 'recipes' %}active{% endif %}">My Recipes</a>
+                <a href="{{ url_for('recipes.recipe_create') }}" class="{% if active_nav == 'create_recipe' %}active{% endif %}">Create Recipe</a>
                 <a href="{{ url_for('ingredients.ingredients_page') }}" class="{% if active_nav == 'ingredients' %}active{% endif %}">Ingredients</a>
                 <a href="{{ url_for('main.pantry_page') }}" class="{% if active_nav == 'pantry' %}active{% endif %}">My Pantry</a>
                 <a href="{{ url_for('main.baking_plan_page') }}" class="{% if active_nav == 'baking_plan' %}active{% endif %}">Baking Plan</a>

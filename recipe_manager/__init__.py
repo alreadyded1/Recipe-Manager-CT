@@ -11,7 +11,7 @@ from typing import Any
 from flask import Flask
 from werkzeug.security import generate_password_hash
 
-from . import auth, db, ingredients, routes
+from . import auth, db, ingredients, recipes, routes
 
 APP_VERSION = "0.1.0"
 
@@ -89,6 +89,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     auth.init_app(app)
     app.register_blueprint(auth.bp)
     app.register_blueprint(ingredients.bp)
+    app.register_blueprint(recipes.bp)
     app.register_blueprint(routes.bp)
 
     @app.context_processor

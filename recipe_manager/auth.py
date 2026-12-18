@@ -116,12 +116,12 @@ def _is_api_request() -> bool:
 def safe_next_url(target: str | None) -> str:
     """Allow only relative local redirect paths to prevent open redirects."""
     if not target:
-        return url_for("main.recipes_list")
+        return url_for("recipes.recipes_list")
     parsed = urlparse(target)
     if parsed.scheme or parsed.netloc:
-        return url_for("main.recipes_list")
+        return url_for("recipes.recipes_list")
     if not target.startswith("/") or target.startswith("//"):
-        return url_for("main.recipes_list")
+        return url_for("recipes.recipes_list")
     return target
 
 
@@ -190,7 +190,7 @@ def setup():
             session["csrf_token"] = secrets.token_hex(32)
             session.permanent = True
             flash("Shared password set. Welcome to Recipe Manager!", "success")
-            return redirect(url_for("main.recipes_list"))
+            return redirect(url_for("recipes.recipes_list"))
 
     return render_template("auth_setup.html", error=error, min_len=min_len)
 
@@ -198,7 +198,7 @@ def setup():
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if is_authenticated():
-        return redirect(url_for("main.recipes_list"))
+        return redirect(url_for("recipes.recipes_list"))
 
     error = None
     next_url = request.args.get("next") or request.form.get("next") or ""

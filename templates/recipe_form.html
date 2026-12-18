@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}{% if recipe %}Edit Recipe{% else %}Create Recipe{% endif %}{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <div class="page-header-row">
+        <h2>{% if recipe %}Edit Recipe: {{ recipe.name }}{% else %}Create New Recipe{% endif %}</h2>
+        <a href="{{ url_for('recipes.recipes_list') }}" class="btn btn-secondary btn-link">&larr; Back to My Recipes</a>
+    </div>
+
+    {% if not ingredients %}
+        <div class="message info">
+            Your Ingredient Database is empty.
+            <a href="{{ url_for('ingredients.ingredients_page') }}">Add ingredients first</a> so you can attach them to recipes.
+        </div>
+    {% endif %}
+
+    <div id="recipe-form-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <form id="recipe-form" novalidate>
+        <input type="hidden" id="recipe-id" value="{{ recipe.id if recipe else '' }}">
+
+        <div class="form-row form-row-recipe-meta">
+            <div class="form-group">
+                <label for="recipe-name">Recipe Name</label>
+                <input type="text" id="recipe-name" name="name" maxlength="255" placeholder="e.g. Chocolate Chip Cookies" value="{{ recipe.name if recipe else '' }}" required>
+            </div>
+            <div class="form-group">
+                <label for="servings">Number of Servings</label>
+                <input type="number" id="servings" name="servings" min="1" step="1" value="{{ recipe.servings if recipe else 1 }}" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="recipe-notes">Recipe Notes (Optional)</label>
+            <textarea id="recipe-notes" name="notes" rows="3" placeholder="Add any important notes, tips, oven temp adjustments, or storage info...">{{ recipe.notes if recipe else '' }}</textarea>
+        </div>
+
+        <section class="form-subsection">
+            <h3>Ingredients</h3>
+            <p class="helper-text">Select ingredients from your database. Nutrition and cost totals calculate automatically as you edit.</p>
+            <div id="ingredients-container"></div>
+            <button type="button" id="add-ingredient" class="btn btn-success btn-sm">+ Add Ingredient</button>
+        </section>
+
+        <section class="form-subsection">
+            <h3>Instructions</h3>
+            <p class="helper-text">Drag the &#9776; handle or use the &#9650; &#9660; arrows to reorder steps.</p>
+            <div id="instructions-container"></div>
+            <button type="button" id="add-instruction" class="btn btn-success btn-sm">+ Add Step</button>
+        </section>
+
+        <section class="form-subsection">
+            <h3>Nutritional &amp; Cost Summary</h3>
+            <div class="nutrition-grid">
+                <div class="nutrition-item">
+                    <label>Total Calories</label>
+                    <span id="total-calories">0.00</span>
+                </div>
+                <div class="nutrition-item">
+                    <label>Calories / Serving</label>
+                    <span id="calories-per-serving">0.00</span>
+                </div>
+                <div class="nutrition-item">
+                    <label>Total Protein</label>
+                    <span><span id="total-protein">0.00</span>g</span>
+                </div>
+                <div class="nutrition-item">
+                    <label>Protein / Serving</label>
+                    <span><span id="protein-per-serving">0.00</span>g</span>
+                </div>
+                <div class="nutrition-item">
+                    <label>Total Carbs</label>
+                    <span><span id="total-carbs">0.00</span>g</span>
+                </div>
+                <div class="nutrition-item">
+                    <label>Carbs / Serving</label>
+                    <span><span id="carbs-per-serving">0.00</span>g</span>
+                </div>
+                <div class="nutrition-item">
+                    <label>Total Sugar</label>
+                    <span><span id="total-sugar">0.00</span>g</span>
+                </div>
+                <div class="nutrition-item">
+                    <label>Sugar / Serving</label>
+                    <span><span id="sugar-per-serving">0.00</span>g</span>
+                </div>
+                <div class="nutrition-item nutrition-item-cost">
+                    <label>Total Recipe Cost</label>
+                    <span>$<span id="total-cost">0.00</span></span>
+                </div>
+                <div class="nutrition-item nutrition-item-cost">
+                    <label>Cost / Serving</label>
+                    <span>$<span id="cost-per-serving">0.00</span></span>
+                </div>
+            </div>
+        </section>
+
+        <div class="form-actions form-actions-footer">
+            <button type="submit" id="save-recipe-btn" class="btn btn-success btn-lg">
+                {% if recipe %}Update Recipe{% else %}Save Recipe{% endif %}
+            </button>
+            <a href="{{ url_for('recipes.recipes_list') }}" class="btn btn-secondary btn-link">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.RECIPE_FORM_CONFIG = {
+        recipe: {{ recipe | tojson }},
+        ingredients: {{ ingredients | tojson }},
+        measurements: {{ measurements | tojson }},
+        measurementLabels: {{ measurement_labels | tojson }}
+    };
+</script>
+<script src="{{ url_for('static', filename='js/recipe_form.js') }}"></script>
+{% endblock %}

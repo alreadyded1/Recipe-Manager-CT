@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Ingredient Database{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <h2>Ingredient Database</h2>
+    <p class="helper-text">
+        Add ingredients with their nutritional information and cost per serving size.
+        These power automatic nutrition, cost, and shopping list calculations across your recipes and pantry.
+    </p>
+
+    <div id="ingredient-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <section class="form-card">
+        <h3 id="ingredient-form-title">Add Ingredient</h3>
+        <form id="ingredient-form" novalidate>
+            <input type="hidden" id="ingredient-id" value="">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="ingredient-name">Ingredient Name</label>
+                    <input type="text" id="ingredient-name" name="name" placeholder="e.g. All-Purpose Flour" maxlength="255" required>
+                </div>
+            </div>
+
+            <div class="form-row form-row-serving">
+                <div class="form-group">
+                    <label for="serving-size">Serving Size</label>
+                    <input type="number" id="serving-size" name="serving_size" step="0.01" min="0.01" placeholder="e.g. 1" required>
+                </div>
+                <div class="form-group">
+                    <label for="serving-measurement">Measurement</label>
+                    <select id="serving-measurement" name="serving_measurement" required>
+                        {% for unit in measurements %}
+                            <option value="{{ unit }}">{{ measurement_labels[unit] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <h4 class="form-subheading">Nutritional Information (per serving)</h4>
+            <div class="form-row form-row-4">
+                <div class="form-group">
+                    <label for="ingredient-calories">Calories</label>
+                    <input type="number" id="ingredient-calories" name="calories" step="0.01" min="0" placeholder="0" required>
+                </div>
+                <div class="form-group">
+                    <label for="ingredient-protein">Protein (g)</label>
+                    <input type="number" id="ingredient-protein" name="protein" step="0.01" min="0" placeholder="0">
+                </div>
+                <div class="form-group">
+                    <label for="ingredient-carbs">Carbs (g)</label>
+                    <input type="number" id="ingredient-carbs" name="carbs" step="0.01" min="0" placeholder="0">
+                </div>
+                <div class="form-group">
+                    <label for="ingredient-sugar">Sugar (g)</label>
+                    <input type="number" id="ingredient-sugar" name="sugar" step="0.01" min="0" placeholder="0">
+                </div>
+            </div>
+
+            <h4 class="form-subheading">Cost Information</h4>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="ingredient-cost">Cost per Serving ($)</label>
+                    <input type="number" id="ingredient-cost" name="cost_per_unit" step="0.01" min="0" placeholder="0.00">
+                    <small class="field-hint">Enter the cost for one serving size (e.g. cost for 1 cup, 1 tbsp, etc.).</small>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" id="save-ingredient-btn" class="btn btn-success">Save Ingredient</button>
+                <button type="button" id="cancel-ingredient-btn" class="btn btn-secondary" hidden>Cancel Edit</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="list-section">
+        <div class="list-header">
+            <h3>
+                Your Ingredients
+                <span id="ingredients-count" class="count-badge">({{ ingredients|length }})</span>
+            </h3>
+            <div class="search-box">
+                <input type="search" id="ingredient-search" placeholder="Filter ingredients by name..." aria-label="Filter ingredients by name">
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table" id="ingredients-table" {% if not ingredients %}hidden{% endif %}>
+                <thead>
+                    <tr>
+                        <th>Ingredient Name</th>
+                        <th>Serving Size</th>
+                        <th>Calories</th>
+                        <th>Protein</th>
+                        <th>Carbs</th>
+                        <th>Sugar</th>
+                        <th>Cost</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="ingredients-tbody"></tbody>
+            </table>
+        </div>
+
+        <p id="ingredients-empty" class="empty-state" {% if ingredients %}hidden{% endif %}>
+            No ingredients added yet. Start by adding your first ingredient above!
+        </p>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.INITIAL_INGREDIENTS = {{ ingredients | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/ingredients.js') }}"></script>
+{% endblock %}

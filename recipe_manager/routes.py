@@ -46,17 +46,6 @@ def recipe_create():
     )
 
 
-@bp.route("/ingredients")
-def ingredients_page():
-    return render_template(
-        "placeholder.html",
-        active_nav="ingredients",
-        page_title="Ingredient Database",
-        phase_label="Phase 2",
-        description="Manage your ingredient library with serving sizes, macros, and cost per serving.",
-    )
-
-
 @bp.route("/pantry")
 def pantry_page():
     return render_template(

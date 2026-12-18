@@ -11,7 +11,7 @@ from typing import Any
 from flask import Flask
 from werkzeug.security import generate_password_hash
 
-from . import auth, db, ingredients, recipes, routes
+from . import auth, baking_plans, db, ingredients, pantry, recipes, routes
 
 APP_VERSION = "0.1.0"
 
@@ -90,7 +90,15 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app.register_blueprint(auth.bp)
     app.register_blueprint(ingredients.bp)
     app.register_blueprint(recipes.bp)
+    app.register_blueprint(pantry.bp)
+    app.register_blueprint(baking_plans.bp)
     app.register_blueprint(routes.bp)
+
+    @app.cli.command("cleanup-plans")
+    def cleanup_plans_command() -> None:
+        """Delete expired baking plans."""
+        removed = baking_plans.cleanup_expired_plans(db.get_db())
+        print(f"Removed {removed} expired baking plan(s).")
 
     @app.context_processor
     def inject_globals() -> dict[str, Any]:

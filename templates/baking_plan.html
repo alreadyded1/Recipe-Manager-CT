@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Baking Plan{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <h2>Baking Plan &amp; Shopping List</h2>
+    <p class="helper-text">
+        Select the recipes you want to bake to generate a combined, pantry-aware shopping list
+        and printable recipe packet. Plans expire automatically after 3 days.
+    </p>
+
+    <div id="baking-plan-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <section class="form-card">
+        <h3>Create Baking Plan</h3>
+        <form id="baking-plan-form" novalidate>
+            <div class="form-group">
+                <label for="plan-name">Plan Name</label>
+                <input type="text" id="plan-name" name="name" maxlength="255" placeholder="e.g. Weekend Bake" required>
+            </div>
+
+            <div class="list-header">
+                <h4 class="form-subheading" style="margin: 0;">Select Recipes</h4>
+                <div class="selection-tools">
+                    <input type="search" id="plan-recipe-filter" placeholder="Filter recipes..." aria-label="Filter recipes">
+                    <button type="button" id="select-all-recipes" class="btn btn-sm btn-secondary">Select All</button>
+                    <button type="button" id="clear-all-recipes" class="btn btn-sm btn-secondary">Clear</button>
+                </div>
+            </div>
+
+            <div class="recipe-selection" id="recipe-selection">
+                {% if recipes %}
+                    {% for r in recipes %}
+                        <label class="recipe-checkbox-card" data-recipe-name="{{ r.name | lower }}">
+                            <input type="checkbox" name="selected_recipes" value="{{ r.id }}">
+                            <span class="recipe-checkbox-title">{{ r.name }}</span>
+                            <span class="recipe-checkbox-meta">{{ r.servings }} servings &middot; {{ "%.0f"|format(r.calories_per_serving) }} cal/srv</span>
+                        </label>
+                    {% endfor %}
+                {% else %}
+                    <p class="empty-state">
+                        No recipes found yet. <a href="{{ url_for('recipes.recipe_create') }}">Create a recipe first</a>.
+                    </p>
+                {% endif %}
+            </div>
+
+            <button type="submit" id="create-plan-btn" class="btn btn-success" {% if not recipes %}disabled{% endif %}>
+                Create Plan &amp; Generate Shopping List
+            </button>
+        </form>
+    </section>
+
+    <section id="active-plans-section" class="list-section" {% if not active_plans %}hidden{% endif %}>
+        <h3>Active Baking Plans</h3>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Plan Name</th>
+                        <th>Recipes</th>
+                        <th>Expires (UTC)</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="active-plans-tbody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="shopping-list-container" class="shopping-list-card" hidden>
+        <div class="shopping-list-header">
+            <div>
+                <h3 id="active-plan-title">Shopping List</h3>
+                <p id="active-plan-expiry" class="field-hint"></p>
+            </div>
+            <div class="baking-print-options">
+                <a id="print-shopping-list" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-success btn-link">Print Shopping List</a>
+                <a id="print-recipes-only" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary btn-link">Print Recipes</a>
+                <a id="print-all" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-purple btn-link">Print All</a>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="shopping-list-table" class="shopping-table">
+                <thead>
+                    <tr>
+                        <th>Ingredient</th>
+                        <th>Needed</th>
+                        <th>In Pantry</th>
+                        <th>To Buy</th>
+                        <th>Measurement</th>
+                    </tr>
+                </thead>
+                <tbody id="shopping-list-body"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="baking-plan-recipes" class="baking-plan-recipes-section" hidden>
+        <h3>Recipe Details</h3>
+        <div id="baking-plan-recipes-list"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.INITIAL_ACTIVE_PLANS = {{ active_plans | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/baking_plan.js') }}"></script>
+{% endblock %}

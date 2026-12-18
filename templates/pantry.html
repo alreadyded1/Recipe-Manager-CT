@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}My Pantry{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <h2>My Pantry</h2>
+    <p class="helper-text">
+        Track what you have on hand. When you generate a baking plan shopping list,
+        pantry stock is automatically converted and subtracted so you only see what you still need to buy.
+    </p>
+
+    {% if not ingredients %}
+        <div class="message info">
+            Your Ingredient Database is empty.
+            <a href="{{ url_for('ingredients.ingredients_page') }}">Add ingredients first</a> before tracking pantry stock.
+        </div>
+    {% endif %}
+
+    <div id="pantry-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <section class="form-card">
+        <h3 id="pantry-form-title">Add / Update Pantry Item</h3>
+        <form id="pantry-form" novalidate>
+            <input type="hidden" id="pantry-id" value="">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pantry-ingredient-select">Ingredient</label>
+                    <select id="pantry-ingredient-select" required>
+                        <option value="">Select Ingredient...</option>
+                        {% for ing in ingredients %}
+                            <option value="{{ ing.id }}">{{ ing.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div id="pantry-ingredient-info" class="pantry-ingredient-details" hidden>
+                <strong>Per serving (<span id="pantry-info-serving"></span>):</strong>
+                <span id="pantry-info-calories">0</span> cal &nbsp;|&nbsp;
+                <span id="pantry-info-protein">0</span>g protein &nbsp;|&nbsp;
+                <span id="pantry-info-carbs">0</span>g carbs &nbsp;|&nbsp;
+                <span id="pantry-info-sugar">0</span>g sugar
+            </div>
+
+            <div class="form-row form-row-serving">
+                <div class="form-group">
+                    <label for="pantry-quantity">Quantity on Hand</label>
+                    <input type="number" id="pantry-quantity" step="0.01" min="0" placeholder="e.g. 5" required>
+                </div>
+                <div class="form-group">
+                    <label for="pantry-measurement">Measurement</label>
+                    <select id="pantry-measurement" required>
+                        {% for unit in measurements %}
+                            <option value="{{ unit }}">{{ measurement_labels[unit] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pantry-brand">Brand</label>
+                    <input type="text" id="pantry-brand" placeholder="e.g. King Arthur">
+                </div>
+                <div class="form-group">
+                    <label for="pantry-product">Product Name</label>
+                    <input type="text" id="pantry-product" placeholder="e.g. Unbleached All-Purpose Flour">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pantry-store">Store Purchased From</label>
+                    <input type="text" id="pantry-store" placeholder="e.g. Costco">
+                </div>
+                <div class="form-group">
+                    <label for="pantry-cost">Cost Paid ($)</label>
+                    <input type="number" id="pantry-cost" step="0.01" min="0" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label for="pantry-lot-number">Lot Number</label>
+                    <input type="text" id="pantry-lot-number" placeholder="Optional">
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" id="save-pantry-btn" class="btn btn-success">Save Pantry Item</button>
+                <button type="button" id="cancel-pantry-btn" class="btn btn-secondary" hidden>Cancel Edit</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="list-section" id="pantry-current-stock">
+        <div class="list-header">
+            <h3>
+                Current Pantry
+                <span id="pantry-count" class="count-badge">({{ pantry_items|length }})</span>
+            </h3>
+            <div class="search-box">
+                <input type="search" id="pantry-search" placeholder="Filter pantry stock..." aria-label="Filter pantry stock">
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table pantry-table" id="pantry-table" {% if not pantry_items %}hidden{% endif %}>
+                <thead>
+                    <tr>
+                        <th>Ingredient</th>
+                        <th>On Hand</th>
+                        <th>Brand</th>
+                        <th>Product</th>
+                        <th>Store</th>
+                        <th>Lot #</th>
+                        <th>Cost</th>
+                        <th>Nutrition / Serving</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="pantry-tbody"></tbody>
+            </table>
+        </div>
+
+        <p id="pantry-empty" class="empty-state" {% if pantry_items %}hidden{% endif %}>
+            Your pantry is empty. Add ingredients above to start tracking your stock.
+        </p>
+    </section>
+
+    <section class="pantry-history-section">
+        <div class="list-header">
+            <h3>
+                Pantry History
+                <span id="pantry-history-count" class="count-badge">({{ pantry_history|length }} entries)</span>
+            </h3>
+            <div class="search-box">
+                <input type="search" id="pantry-history-search" placeholder="Filter history by ingredient..." aria-label="Filter pantry history">
+            </div>
+        </div>
+
+        <div id="pantry-history-container" class="history-scroll-box"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.PANTRY_CONFIG = {
+        items: {{ pantry_items | tojson }},
+        history: {{ pantry_history | tojson }},
+        ingredients: {{ ingredients | tojson }}
+    };
+</script>
+<script src="{{ url_for('static', filename='js/pantry.js') }}"></script>
+{% endblock %}

@@ -1,4 +1,4 @@
-/* Pantry Manager & Pantry History client interactions */
+/* Pantry Manager, Expiry/Low-Stock Alerts & Pantry History client interactions */
 
 (function () {
     'use strict';
@@ -19,6 +19,7 @@
     let historyFilter = '';
 
     const statusBanner = document.getElementById('pantry-status');
+    const alertsBanner = document.getElementById('pantry-alerts-banner');
     const form = document.getElementById('pantry-form');
     const formTitle = document.getElementById('pantry-form-title');
     const pantryIdInput = document.getElementById('pantry-id');
@@ -26,6 +27,8 @@
     const ingInfoBox = document.getElementById('pantry-ingredient-info');
     const qtyInput = document.getElementById('pantry-quantity');
     const unitSelect = document.getElementById('pantry-measurement');
+    const expInput = document.getElementById('pantry-expiration');
+    const lowThreshInput = document.getElementById('pantry-low-threshold');
     const brandInput = document.getElementById('pantry-brand');
     const productInput = document.getElementById('pantry-product');
     const storeInput = document.getElementById('pantry-store');
@@ -63,6 +66,50 @@
         return Number.isFinite(n) ? n.toFixed(decimals) : (0).toFixed(decimals);
     }
 
+    function renderAlertsBanner() {
+        if (!alertsBanner) return;
+        const expired = items.filter(function (i) { return i.expiry_status === 'expired'; });
+        const expiringSoon = items.filter(function (i) { return i.expiry_status === 'expiring_soon'; });
+        const lowStock = items.filter(function (i) { return i.is_low_stock; });
+
+        if (!expired.length && !expiringSoon.length && !lowStock.length) {
+            alertsBanner.hidden = true;
+            alertsBanner.innerHTML = '';
+            return;
+        }
+
+        const lines = [];
+        if (expired.length) {
+            lines.push(
+                '<div class="alert-line alert-line-danger"><strong>Expired (' + expired.length + '):</strong> ' +
+                expired.map(function (i) { return escapeHtml(i.ingredient_name) + ' (' + escapeHtml(i.expiration_date) + ')'; }).join(', ') +
+                '</div>'
+            );
+        }
+        if (expiringSoon.length) {
+            lines.push(
+                '<div class="alert-line alert-line-warn"><strong>Expiring Soon (' + expiringSoon.length + '):</strong> ' +
+                expiringSoon.map(function (i) {
+                    const d = i.days_until_expiry === 0 ? 'today' : 'in ' + i.days_until_expiry + 'd';
+                    return escapeHtml(i.ingredient_name) + ' (' + d + ')';
+                }).join(', ') +
+                '</div>'
+            );
+        }
+        if (lowStock.length) {
+            lines.push(
+                '<div class="alert-line alert-line-low"><strong>Low Stock (' + lowStock.length + '):</strong> ' +
+                lowStock.map(function (i) {
+                    return escapeHtml(i.ingredient_name) + ' (' + fmt(i.quantity, 2) + ' ' + escapeHtml(i.measurement) + ')';
+                }).join(', ') +
+                '</div>'
+            );
+        }
+
+        alertsBanner.innerHTML = lines.join('');
+        alertsBanner.hidden = false;
+    }
+
     function updateIngredientPreview(autoSetUnit) {
         const ing = ingredientById.get(ingSelect.value);
         if (!ing) {
@@ -87,7 +134,26 @@
         });
     }
 
+    function renderStatusCell(it) {
+        const badges = [];
+        if (it.expiry_status === 'expired') {
+            badges.push('<span class="pantry-badge badge-expired">Expired ' + escapeHtml(it.expiration_date) + '</span>');
+        } else if (it.expiry_status === 'expiring_soon') {
+            const label = it.days_until_expiry === 0 ? 'Expires today' : 'Exp in ' + it.days_until_expiry + 'd';
+            badges.push('<span class="pantry-badge badge-expiring">' + escapeHtml(label) + ' (' + escapeHtml(it.expiration_date) + ')</span>');
+        } else if (it.expiration_date) {
+            badges.push('<span class="expiry-ok-date">' + escapeHtml(it.expiration_date) + '</span>');
+        }
+
+        if (it.is_low_stock) {
+            badges.push('<span class="pantry-badge badge-low">Low Stock</span>');
+        }
+        return badges.length ? badges.join(' ') : '&mdash;';
+    }
+
     function renderPantryTable() {
+        renderAlertsBanner();
+
         const query = pantryFilter.trim().toLowerCase();
         const visible = query
             ? items.filter(function (it) {
@@ -119,25 +185,28 @@
 
         pantryTbody.innerHTML = visible
             .map(function (it) {
-                let nutrition =
-                    fmt(it.serving_size, 2) + ' ' + escapeHtml(it.serving_measurement) + ': ' +
-                    fmt(it.calories, 1) + ' cal';
-                if (Number(it.protein) > 0) nutrition += ', ' + fmt(it.protein, 1) + 'g protein';
-                if (Number(it.carbs) > 0) nutrition += ', ' + fmt(it.carbs, 1) + 'g carbs';
-                if (Number(it.sugar) > 0) nutrition += ', ' + fmt(it.sugar, 1) + 'g sugar';
-
+                const rowClass =
+                    it.expiry_status === 'expired'
+                        ? 'pantry-row-expired'
+                        : it.expiry_status === 'expiring_soon' || it.is_low_stock
+                        ? 'pantry-row-warning'
+                        : '';
                 const costStr = Number(it.cost) > 0 ? '$' + fmt(it.cost, 2) : '&mdash;';
+                const threshHint =
+                    it.low_stock_threshold != null
+                        ? '<div class="thresh-hint">Alert &le; ' + fmt(it.low_stock_threshold, 2) + '</div>'
+                        : '';
 
                 return (
-                    '<tr data-id="' + it.id + '">' +
+                    '<tr data-id="' + it.id + '" class="' + rowClass + '">' +
                         '<td><strong>' + escapeHtml(it.ingredient_name) + '</strong></td>' +
-                        '<td>' + fmt(it.quantity, 2) + ' ' + escapeHtml(it.measurement) + '</td>' +
+                        '<td>' + fmt(it.quantity, 2) + ' ' + escapeHtml(it.measurement) + threshHint + '</td>' +
+                        '<td>' + renderStatusCell(it) + '</td>' +
                         '<td>' + (it.brand ? escapeHtml(it.brand) : '&mdash;') + '</td>' +
                         '<td>' + (it.product ? escapeHtml(it.product) : '&mdash;') + '</td>' +
                         '<td>' + (it.store ? escapeHtml(it.store) : '&mdash;') + '</td>' +
                         '<td>' + (it.lot_number ? escapeHtml(it.lot_number) : '&mdash;') + '</td>' +
                         '<td>' + costStr + '</td>' +
-                        '<td class="nutrition-inline">' + nutrition + '</td>' +
                         '<td class="actions-cell">' +
                             '<button type="button" class="btn btn-sm btn-primary edit-pantry-btn" data-id="' + it.id + '">Edit</button>' +
                             '<button type="button" class="btn btn-sm btn-danger delete-pantry-btn" data-id="' + it.id + '">Delete</button>' +
@@ -163,7 +232,10 @@
         const query = historyFilter.trim().toLowerCase();
         const visible = query
             ? historyEntries.filter(function (e) {
-                  return e.ingredient_name.toLowerCase().includes(query);
+                  return (
+                      e.ingredient_name.toLowerCase().includes(query) ||
+                      (e.notes || '').toLowerCase().includes(query)
+                  );
               })
             : historyEntries;
 
@@ -184,28 +256,29 @@
             return;
         }
 
-        const labels = { add: 'Added', update: 'Updated', delete: 'Removed' };
+        const labels = { add: 'Added', update: 'Updated', delete: 'Removed', bake: 'Baked' };
         const classes = {
             add: 'history-action-add',
             update: 'history-action-update',
             delete: 'history-action-delete',
+            bake: 'history-action-bake',
         };
 
         const rowsHtml = visible
             .map(function (e) {
                 const action = e.action || 'update';
+                const qtyPrefix = action === 'bake' ? '&minus;' : '';
                 const costStr = Number(e.cost) > 0 ? '$' + fmt(e.cost, 2) : '&mdash;';
                 return (
                     '<tr>' +
                         '<td class="history-date">' + escapeHtml(formatHistoryDate(e.created_at)) + '</td>' +
                         '<td><strong>' + escapeHtml(e.ingredient_name) + '</strong></td>' +
                         '<td><span class="history-action ' + (classes[action] || '') + '">' + escapeHtml(labels[action] || action) + '</span></td>' +
-                        '<td>' + fmt(e.quantity, 2) + ' ' + escapeHtml(e.measurement) + '</td>' +
+                        '<td>' + qtyPrefix + fmt(e.quantity, 2) + ' ' + escapeHtml(e.measurement) + '</td>' +
                         '<td>' + (e.brand ? escapeHtml(e.brand) : '&mdash;') + '</td>' +
-                        '<td>' + (e.product ? escapeHtml(e.product) : '&mdash;') + '</td>' +
                         '<td>' + (e.store ? escapeHtml(e.store) : '&mdash;') + '</td>' +
-                        '<td>' + (e.lot_number ? escapeHtml(e.lot_number) : '&mdash;') + '</td>' +
                         '<td>' + costStr + '</td>' +
+                        '<td>' + (e.notes ? escapeHtml(e.notes) : '&mdash;') + '</td>' +
                     '</tr>'
                 );
             })
@@ -215,7 +288,7 @@
             '<table class="pantry-history-table">' +
                 '<thead><tr>' +
                     '<th>Date</th><th>Ingredient</th><th>Action</th><th>Quantity</th>' +
-                    '<th>Brand</th><th>Product</th><th>Store</th><th>Lot #</th><th>Cost</th>' +
+                    '<th>Brand</th><th>Store</th><th>Cost</th><th>Notes</th>' +
                 '</tr></thead>' +
                 '<tbody>' + rowsHtml + '</tbody>' +
             '</table>';
@@ -263,6 +336,8 @@
             ingredient_id: Number(ingredientId),
             quantity: Number(qtyInput.value),
             measurement: unitSelect.value,
+            expiration_date: expInput.value || '',
+            low_stock_threshold: lowThreshInput.value !== '' ? Number(lowThreshInput.value) : null,
             cost: costInput.value ? Number(costInput.value) : 0,
             brand: brandInput.value.trim(),
             product: productInput.value.trim(),
@@ -320,6 +395,8 @@
             updateIngredientPreview(false);
             qtyInput.value = String(found.quantity);
             unitSelect.value = found.measurement;
+            expInput.value = found.expiration_date || '';
+            lowThreshInput.value = found.low_stock_threshold != null ? String(found.low_stock_threshold) : '';
             brandInput.value = found.brand || '';
             productInput.value = found.product || '';
             storeInput.value = found.store || '';

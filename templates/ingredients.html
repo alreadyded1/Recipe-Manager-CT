@@ -59,12 +59,17 @@
                 </div>
             </div>
 
-            <h4 class="form-subheading">Cost Information</h4>
+            <h4 class="form-subheading">Cost &amp; Density Conversion (Optional)</h4>
             <div class="form-row">
                 <div class="form-group">
                     <label for="ingredient-cost">Cost per Serving ($)</label>
                     <input type="number" id="ingredient-cost" name="cost_per_unit" step="0.01" min="0" placeholder="0.00">
-                    <small class="field-hint">Enter the cost for one serving size (e.g. cost for 1 cup, 1 tbsp, etc.).</small>
+                    <small class="field-hint">Cost for one serving size (e.g. 1 cup, 1 tbsp, etc.).</small>
+                </div>
+                <div class="form-group">
+                    <label for="ingredient-grams-per-cup">Weight per 1 Cup (grams)</label>
+                    <input type="number" id="ingredient-grams-per-cup" name="grams_per_cup" step="0.1" min="0.1" placeholder="e.g. 120 for AP flour">
+                    <small class="field-hint">Enables cup/tbsp &harr; grams/lbs conversion across recipes &amp; pantry (e.g. flour 120g, sugar 200g, butter 227g).</small>
                 </div>
             </div>
 
@@ -97,6 +102,7 @@
                         <th>Carbs</th>
                         <th>Sugar</th>
                         <th>Cost</th>
+                        <th>g / Cup</th>
                         <th>Actions</th>
                     </tr>
                 </thead>

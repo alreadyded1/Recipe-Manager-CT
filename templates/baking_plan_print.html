@@ -196,11 +196,16 @@
             {% if mode == 'all' %}<h2 class="section-recipes">Recipes</h2>{% endif %}
             {% for recipe in plan.recipes %}
                 <div class="recipe-card {% if mode == 'recipes' and not loop.first %}page-break{% endif %}">
-                    <h3>{{ recipe.name }}</h3>
+                    <h3>
+                        {{ recipe.name }}
+                        {% if recipe.multiplier != 1.0 %}
+                            <span style="font-size: 13px; background: #e8f4f8; color: #005a87; padding: 3px 9px; border-radius: 12px; margin-left: 8px;">{{ "%g"|format(recipe.multiplier) }}&times; Batch ({{ "%g"|format(recipe.scaled_servings) }} servings)</span>
+                        {% endif %}
+                    </h3>
                     <h4>Ingredients</h4>
                     <ul>
-                        {% for ing in recipe.ingredients %}
-                            <li>{{ "%g"|format(ing.quantity) }} {{ ing.measurement }} {{ ing.ingredient_name }}</li>
+                        {% for ing in recipe.scaled_ingredients %}
+                            <li>{{ "%g"|format(ing.scaled_quantity) }} {{ ing.measurement }} {{ ing.ingredient_name }}</li>
                         {% else %}
                             <li>No ingredients listed.</li>
                         {% endfor %}

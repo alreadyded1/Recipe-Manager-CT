@@ -20,6 +20,7 @@
     const carbsInput = document.getElementById('ingredient-carbs');
     const sugarInput = document.getElementById('ingredient-sugar');
     const costInput = document.getElementById('ingredient-cost');
+    const gramsPerCupInput = document.getElementById('ingredient-grams-per-cup');
     const saveBtn = document.getElementById('save-ingredient-btn');
     const cancelBtn = document.getElementById('cancel-ingredient-btn');
 
@@ -98,6 +99,7 @@
                         '<td>' + fmtNumber(ing.carbs, 2) + 'g</td>' +
                         '<td>' + fmtNumber(ing.sugar, 2) + 'g</td>' +
                         '<td>$' + fmtNumber(ing.cost_per_unit, 2) + '</td>' +
+                        '<td>' + (ing.grams_per_cup ? fmtServing(ing.grams_per_cup) + 'g' : '&mdash;') + '</td>' +
                         '<td class="actions-cell">' +
                             '<button type="button" class="btn btn-sm btn-primary edit-ingredient-btn" data-id="' + ing.id + '">Edit</button>' +
                             '<button type="button" class="btn btn-sm btn-danger delete-ingredient-btn" data-id="' + ing.id + '">Delete</button>' +
@@ -126,6 +128,7 @@
         carbsInput.value = ing.carbs;
         sugarInput.value = ing.sugar;
         costInput.value = ing.cost_per_unit;
+        gramsPerCupInput.value = ing.grams_per_cup != null ? ing.grams_per_cup : '';
 
         formTitle.textContent = 'Edit Ingredient';
         saveBtn.textContent = 'Update Ingredient';
@@ -146,6 +149,7 @@
             carbs: carbsInput.value || 0,
             sugar: sugarInput.value || 0,
             cost_per_unit: costInput.value || 0,
+            grams_per_cup: gramsPerCupInput.value !== '' ? gramsPerCupInput.value : null,
         };
 
         if (!payload.name) {

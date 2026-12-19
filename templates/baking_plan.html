@@ -6,8 +6,8 @@
 <div class="app-container">
     <h2>Baking Plan &amp; Shopping List</h2>
     <p class="helper-text">
-        Select the recipes you want to bake to generate a combined, pantry-aware shopping list
-        and printable recipe packet. Plans expire automatically after 3 days.
+        Select recipes and batch multipliers to build a combined, pantry-aware shopping list.
+        Check items off as you shop, restock your pantry in one click, or mark the plan as baked to deduct stock automatically.
     </p>
 
     <div id="baking-plan-status" class="status-banner" role="status" aria-live="polite" hidden></div>
@@ -21,7 +21,7 @@
             </div>
 
             <div class="list-header">
-                <h4 class="form-subheading" style="margin: 0;">Select Recipes</h4>
+                <h4 class="form-subheading" style="margin: 0;">Select Recipes &amp; Batch Size</h4>
                 <div class="selection-tools">
                     <input type="search" id="plan-recipe-filter" placeholder="Filter recipes..." aria-label="Filter recipes">
                     <button type="button" id="select-all-recipes" class="btn btn-sm btn-secondary">Select All</button>
@@ -32,11 +32,21 @@
             <div class="recipe-selection" id="recipe-selection">
                 {% if recipes %}
                     {% for r in recipes %}
-                        <label class="recipe-checkbox-card" data-recipe-name="{{ r.name | lower }}">
-                            <input type="checkbox" name="selected_recipes" value="{{ r.id }}">
-                            <span class="recipe-checkbox-title">{{ r.name }}</span>
-                            <span class="recipe-checkbox-meta">{{ r.servings }} servings &middot; {{ "%.0f"|format(r.calories_per_serving) }} cal/srv</span>
-                        </label>
+                        <div class="recipe-checkbox-card" data-recipe-name="{{ r.name | lower }}">
+                            <label class="recipe-checkbox-main">
+                                <input type="checkbox" name="selected_recipes" value="{{ r.id }}">
+                                <span class="recipe-checkbox-title">{{ r.name }}</span>
+                                <span class="recipe-checkbox-meta">{{ r.servings }} srv</span>
+                            </label>
+                            <select class="batch-multiplier-select" data-recipe-id="{{ r.id }}" aria-label="Batch multiplier for {{ r.name }}" disabled>
+                                <option value="0.5">0.5&times;</option>
+                                <option value="1" selected>1&times;</option>
+                                <option value="1.5">1.5&times;</option>
+                                <option value="2">2&times;</option>
+                                <option value="3">3&times;</option>
+                                <option value="4">4&times;</option>
+                            </select>
+                        </div>
                     {% endfor %}
                 {% else %}
                     <p class="empty-state">
@@ -75,16 +85,21 @@
                 <p id="active-plan-expiry" class="field-hint"></p>
             </div>
             <div class="baking-print-options">
-                <a id="print-shopping-list" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-success btn-link">Print Shopping List</a>
-                <a id="print-recipes-only" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary btn-link">Print Recipes</a>
+                <button type="button" id="restock-checked-btn" class="btn btn-sm btn-primary" disabled>Add Checked to Pantry (0)</button>
+                <button type="button" id="bake-plan-btn" class="btn btn-sm btn-success">Mark Plan as Baked</button>
+                <a id="print-shopping-list" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-secondary btn-link">Print List</a>
+                <a id="print-recipes-only" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-secondary btn-link">Print Recipes</a>
                 <a id="print-all" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-purple btn-link">Print All</a>
             </div>
         </div>
+
+        <div id="plan-action-result" class="bake-result-box" hidden></div>
 
         <div class="table-responsive">
             <table id="shopping-list-table" class="shopping-table">
                 <thead>
                     <tr>
+                        <th style="width: 44px; text-align: center;">Got</th>
                         <th>Ingredient</th>
                         <th>Needed</th>
                         <th>In Pantry</th>

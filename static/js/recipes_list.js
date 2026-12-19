@@ -24,6 +24,8 @@
     const decreaseBtn = document.getElementById('decrease-servings');
     const increaseBtn = document.getElementById('increase-servings');
     const resetServingsBtn = document.getElementById('reset-servings');
+    const markBakedBtn = document.getElementById('mark-recipe-baked');
+    const bakeResultBox = document.getElementById('recipe-bake-result');
     const scaledServingsInput = document.getElementById('scaled-servings');
     const originalServingsDisplay = document.getElementById('original-servings-display');
 
@@ -117,6 +119,9 @@
         scaledServingsInput.value = String(scaledServings);
         originalServingsDisplay.textContent = String(original);
         resetServingsBtn.hidden = scaledServings === original;
+        if (markBakedBtn) {
+            markBakedBtn.textContent = 'Mark as Baked (' + scaledServings + ' srv)';
+        }
 
         detailTotalCost.textContent = fmt(Number(recipe.total_cost) * factor, 2);
         detailCostServing.textContent = fmt(recipe.cost_per_serving, 2);
@@ -169,6 +174,7 @@
             try {
                 const data = await apiFetch('/api/recipes/' + recipeId);
                 activeRecipe = data.recipe;
+                if (bakeResultBox) bakeResultBox.hidden = true;
                 renderDetails(activeRecipe, Number(activeRecipe.servings) || 1);
                 detailsCard.hidden = false;
                 detailsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -230,8 +236,75 @@
 
     closeDetailsBtn.addEventListener('click', function () {
         detailsCard.hidden = true;
+        if (bakeResultBox) bakeResultBox.hidden = true;
         activeRecipe = null;
     });
+
+    if (markBakedBtn) {
+        markBakedBtn.addEventListener('click', async function () {
+            if (!activeRecipe) return;
+            const targetServings = parseInt(scaledServingsInput.value, 10) || Number(activeRecipe.servings) || 1;
+            if (!window.confirm('Deduct ingredients for "' + activeRecipe.name + '" (' + targetServings + ' servings) from your pantry?')) {
+                return;
+            }
+            markBakedBtn.disabled = true;
+            markBakedBtn.textContent = 'Updating Pantry...';
+            try {
+                const data = await apiFetch('/api/recipes/' + activeRecipe.id + '/bake', {
+                    method: 'POST',
+                    body: { servings: targetServings },
+                });
+                const res = data.result || {};
+                const parts = [];
+                if (res.deducted && res.deducted.length) {
+                    parts.push(
+                        '<strong>Deducted from pantry:</strong> ' +
+                        res.deducted.map(function (d) {
+                            return escapeHtml(d.ingredient_name) + ' (&minus;' + d.deducted + ' ' + escapeHtml(d.measurement) + ', ' + d.remaining + ' left)';
+                        }).join(', ')
+                    );
+                } else {
+                    parts.push('<strong>No matching pantry items were deducted.</strong>');
+                }
+                if (res.low_stock_alerts && res.low_stock_alerts.length) {
+                    parts.push(
+                        '<div class="bake-alert-low"><strong>Low / Empty Stock:</strong> ' +
+                        res.low_stock_alerts.map(function (a) {
+                            return escapeHtml(a.ingredient_name) + ' (' + a.remaining + ' ' + escapeHtml(a.measurement) + ' left)';
+                        }).join(', ') +
+                        '</div>'
+                    );
+                }
+                if (res.unit_mismatches && res.unit_mismatches.length) {
+                    parts.push(
+                        '<div class="bake-alert-warn"><strong>Skipped (unit mismatch — add g/cup to convert):</strong> ' +
+                        res.unit_mismatches.map(function (m) {
+                            return escapeHtml(m.ingredient_name) + ' (' + escapeHtml(m.used) + ' vs pantry ' + escapeHtml(m.pantry_unit) + ')';
+                        }).join(', ') +
+                        '</div>'
+                    );
+                }
+                if (res.not_in_pantry && res.not_in_pantry.length) {
+                    parts.push(
+                        '<div class="bake-alert-muted">Not tracked in pantry: ' +
+                        res.not_in_pantry.map(escapeHtml).join(', ') +
+                        '</div>'
+                    );
+                }
+                bakeResultBox.innerHTML = parts.join('');
+                bakeResultBox.hidden = false;
+                showStatus('Marked "' + activeRecipe.name + '" as baked and updated pantry.', 'success');
+            } catch (err) {
+                showStatus(err.message || 'Could not deduct pantry stock.', 'error');
+            } finally {
+                markBakedBtn.disabled = false;
+                if (activeRecipe) {
+                    const srv = parseInt(scaledServingsInput.value, 10) || Number(activeRecipe.servings) || 1;
+                    markBakedBtn.textContent = 'Mark as Baked (' + srv + ' srv)';
+                }
+            }
+        });
+    }
 
     searchInput.addEventListener('input', function () {
         filterText = searchInput.value;

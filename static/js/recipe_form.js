@@ -37,7 +37,7 @@
         statusBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    function convertMeasurement(quantity, fromUnit, toUnit) {
+    function convertMeasurement(quantity, fromUnit, toUnit, gramsPerCup) {
         if (fromUnit === toUnit) return quantity;
         if (fromUnit === 'whole' || toUnit === 'whole') return quantity;
         if (VOLUME_TO_TBSP[fromUnit] && VOLUME_TO_TBSP[toUnit]) {
@@ -46,6 +46,17 @@
         if (WEIGHT_TO_GRAMS[fromUnit] && WEIGHT_TO_GRAMS[toUnit]) {
             return (quantity * WEIGHT_TO_GRAMS[fromUnit]) / WEIGHT_TO_GRAMS[toUnit];
         }
+        const density = Number(gramsPerCup);
+        if (Number.isFinite(density) && density > 0) {
+            if (VOLUME_TO_TBSP[fromUnit] && WEIGHT_TO_GRAMS[toUnit]) {
+                const cups = (quantity * VOLUME_TO_TBSP[fromUnit]) / 16;
+                return (cups * density) / WEIGHT_TO_GRAMS[toUnit];
+            }
+            if (WEIGHT_TO_GRAMS[fromUnit] && VOLUME_TO_TBSP[toUnit]) {
+                const grams = quantity * WEIGHT_TO_GRAMS[fromUnit];
+                return ((grams / density) * 16) / VOLUME_TO_TBSP[toUnit];
+            }
+        }
         return quantity;
     }
 
@@ -53,7 +64,12 @@
         if (!ing || !Number.isFinite(quantity) || quantity <= 0 || Number(ing.serving_size) <= 0) {
             return { calories: 0, protein: 0, carbs: 0, sugar: 0, cost: 0 };
         }
-        const converted = convertMeasurement(quantity, measurement, ing.serving_measurement);
+        const converted = convertMeasurement(
+            quantity,
+            measurement,
+            ing.serving_measurement,
+            ing.grams_per_cup
+        );
         const factor = converted / Number(ing.serving_size);
         return {
             calories: Number(ing.calories) * factor,

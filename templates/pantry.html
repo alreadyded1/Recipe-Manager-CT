@@ -6,8 +6,8 @@
 <div class="app-container">
     <h2>My Pantry</h2>
     <p class="helper-text">
-        Track what you have on hand. When you generate a baking plan shopping list,
-        pantry stock is automatically converted and subtracted so you only see what you still need to buy.
+        Track what you have on hand, best-by dates, and low-stock thresholds.
+        Baking plans automatically convert and subtract pantry stock, and marking a recipe as baked deducts stock here.
     </p>
 
     {% if not ingredients %}
@@ -18,6 +18,8 @@
     {% endif %}
 
     <div id="pantry-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <div id="pantry-alerts-banner" class="pantry-alerts-banner" hidden></div>
 
     <section class="form-card">
         <h3 id="pantry-form-title">Add / Update Pantry Item</h3>
@@ -56,6 +58,17 @@
                             <option value="{{ unit }}">{{ measurement_labels[unit] }}</option>
                         {% endfor %}
                     </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pantry-expiration">Best-By / Expiration Date (Optional)</label>
+                    <input type="date" id="pantry-expiration">
+                </div>
+                <div class="form-group">
+                    <label for="pantry-low-threshold">Low-Stock Alert At (Optional)</label>
+                    <input type="number" id="pantry-low-threshold" step="0.01" min="0" placeholder="e.g. 1 (same unit as above)">
                 </div>
             </div>
 
@@ -109,12 +122,12 @@
                     <tr>
                         <th>Ingredient</th>
                         <th>On Hand</th>
+                        <th>Best By / Status</th>
                         <th>Brand</th>
                         <th>Product</th>
                         <th>Store</th>
                         <th>Lot #</th>
                         <th>Cost</th>
-                        <th>Nutrition / Serving</th>
                         <th>Actions</th>
                     </tr>
                 </thead>

@@ -49,23 +49,49 @@ def unit_family(unit: str) -> str:
     return "other"
 
 
-def units_compatible(from_unit: str, to_unit: str) -> bool:
-    """Return True if two units can be converted directly into one another."""
+def _valid_density(grams_per_cup: float | None) -> float | None:
+    if grams_per_cup is None:
+        return None
+    try:
+        val = float(grams_per_cup)
+    except (TypeError, ValueError):
+        return None
+    return val if val > 0 else None
+
+
+def units_compatible(
+    from_unit: str,
+    to_unit: str,
+    grams_per_cup: float | None = None,
+) -> bool:
+    """Return True if two units can be converted directly into one another.
+
+    Volume <-> weight conversion is supported when grams_per_cup (> 0) is provided.
+    """
     if from_unit == to_unit:
         return True
     fam_a = unit_family(from_unit)
     fam_b = unit_family(to_unit)
-    return fam_a == fam_b and fam_a in ("volume", "weight")
+    if fam_a == fam_b and fam_a in ("volume", "weight"):
+        return True
+    if _valid_density(grams_per_cup) is not None and {fam_a, fam_b} == {"volume", "weight"}:
+        return True
+    return False
 
 
-def convert_measurement(quantity: float, from_unit: str, to_unit: str) -> float:
+def convert_measurement(
+    quantity: float,
+    from_unit: str,
+    to_unit: str,
+    grams_per_cup: float | None = None,
+) -> float:
     """Convert quantity between compatible volume or weight measurements.
 
-    Matches the Recipe Book Manager WordPress plugin behavior:
     - Same unit or involving 'whole' returns quantity unchanged.
     - Volume units convert via tablespoons (tsp, tbsp, fl oz, cup).
     - Weight units convert via grams (grams, lbs).
-    - Cross-family conversions (e.g. cup <-> grams) fall back to quantity unchanged.
+    - Volume <-> weight converts via grams_per_cup when provided (> 0).
+    - Incompatible conversions without density fall back to quantity unchanged.
     """
     if from_unit == to_unit:
         return float(quantity)
@@ -77,6 +103,18 @@ def convert_measurement(quantity: float, from_unit: str, to_unit: str) -> float:
 
     if from_unit in WEIGHT_TO_GRAMS and to_unit in WEIGHT_TO_GRAMS:
         return float(quantity) * WEIGHT_TO_GRAMS[from_unit] / WEIGHT_TO_GRAMS[to_unit]
+
+    density = _valid_density(grams_per_cup)
+    if density is not None:
+        if from_unit in VOLUME_TO_TBSP and to_unit in WEIGHT_TO_GRAMS:
+            cups = (float(quantity) * VOLUME_TO_TBSP[from_unit]) / 16.0
+            grams = cups * density
+            return grams / WEIGHT_TO_GRAMS[to_unit]
+        if from_unit in WEIGHT_TO_GRAMS and to_unit in VOLUME_TO_TBSP:
+            grams = float(quantity) * WEIGHT_TO_GRAMS[from_unit]
+            cups = grams / density
+            tbsp = cups * 16.0
+            return tbsp / VOLUME_TO_TBSP[to_unit]
 
     return float(quantity)
 
@@ -113,10 +151,15 @@ def calculate_ingredient_nutrition(
             "cost": 0.0,
         }
 
+    grams_per_cup = None
+    if "grams_per_cup" in ingredient.keys():
+        grams_per_cup = ingredient["grams_per_cup"]
+
     converted_qty = convert_measurement(
         float(quantity),
         measurement,
         str(ingredient["serving_measurement"]),
+        grams_per_cup=grams_per_cup,
     )
     servings_used = converted_qty / serving_size
 
@@ -129,11 +172,16 @@ def calculate_ingredient_nutrition(
     }
 
 
-def aggregate_ingredients(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+def aggregate_ingredients(
+    rows: Iterable[Mapping[str, Any]],
+    grams_per_cup_by_name: Mapping[str, float | None] | None = None,
+) -> list[dict[str, Any]]:
     """Consolidate mixed-unit ingredient rows into readable totals per ingredient.
 
     Each input row must provide 'ingredient_name', 'quantity', and 'measurement'.
     Volume units sum in tbsp, weight units sum in grams, and 'whole' sums by count.
+    When an ingredient has both volume and weight rows AND a known grams_per_cup
+    density, they are consolidated into a single unified weight total.
     """
     by_name: dict[str, dict[str, Any]] = {}
 
@@ -160,11 +208,26 @@ def aggregate_ingredients(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, A
         else:
             bucket["other"][unit] = bucket["other"].get(unit, 0.0) + qty
 
+    density_lookup = {
+        k.casefold(): _valid_density(v)
+        for k, v in (grams_per_cup_by_name or {}).items()
+    }
+
     aggregated: list[dict[str, Any]] = []
     for name in sorted(by_name.keys(), key=str.casefold):
         totals = by_name[name]
-        if totals["volume_tbsp"] > 0:
-            qty, unit = tbsp_to_display(totals["volume_tbsp"])
+        vol = totals["volume_tbsp"]
+        wt = totals["weight_grams"]
+        density = density_lookup.get(name.casefold())
+
+        # If both volume and weight appear for an ingredient with known density,
+        # combine volume into weight for a single clean shopping-list row.
+        if vol > 0 and wt > 0 and density is not None:
+            wt += (vol / 16.0) * density
+            vol = 0.0
+
+        if vol > 0:
+            qty, unit = tbsp_to_display(vol)
             aggregated.append(
                 {
                     "ingredient_name": name,
@@ -172,8 +235,8 @@ def aggregate_ingredients(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, A
                     "total_quantity": qty,
                 }
             )
-        if totals["weight_grams"] > 0:
-            qty, unit = grams_to_display(totals["weight_grams"])
+        if wt > 0:
+            qty, unit = grams_to_display(wt)
             aggregated.append(
                 {
                     "ingredient_name": name,

@@ -1,9 +1,11 @@
-"""Pantry Manager and Pantry History views and REST API."""
+"""Pantry Manager, expiry/low-stock tracking, bake deduction, and Pantry History API."""
 
 from __future__ import annotations
 
 import math
 import sqlite3
+from collections.abc import Iterable, Mapping
+from datetime import date
 from typing import Any
 
 from flask import Blueprint, jsonify, render_template, request
@@ -12,19 +14,47 @@ from . import db, units
 
 bp = Blueprint("pantry", __name__)
 
+EXPIRING_SOON_DAYS = 7
+
+
+def _compute_expiry_info(expiration_date: str) -> tuple[str, int | None]:
+    if not expiration_date:
+        return "none", None
+    try:
+        exp = date.fromisoformat(expiration_date)
+    except ValueError:
+        return "none", None
+    days = (exp - date.today()).days
+    if days < 0:
+        return "expired", days
+    if days <= EXPIRING_SOON_DAYS:
+        return "expiring_soon", days
+    return "ok", days
+
 
 def _serialize_pantry_item(row: sqlite3.Row) -> dict[str, Any]:
+    exp_date = row["expiration_date"] or ""
+    low_thresh = row["low_stock_threshold"]
+    qty = float(row["quantity"])
+    expiry_status, days_until_expiry = _compute_expiry_info(exp_date)
+    is_low_stock = low_thresh is not None and qty <= float(low_thresh)
+
     return {
         "id": row["id"],
         "ingredient_id": row["ingredient_id"],
         "ingredient_name": row["ingredient_name"],
-        "quantity": row["quantity"],
+        "quantity": qty,
         "measurement": row["measurement"],
         "cost": row["cost"],
         "store": row["store"],
         "brand": row["brand"],
         "product": row["product"],
         "lot_number": row["lot_number"],
+        "expiration_date": exp_date,
+        "low_stock_threshold": low_thresh,
+        "is_low_stock": is_low_stock,
+        "expiry_status": expiry_status,
+        "days_until_expiry": days_until_expiry,
         "updated_at": row["updated_at"],
         "serving_size": row["serving_size"],
         "serving_measurement": row["serving_measurement"],
@@ -32,6 +62,7 @@ def _serialize_pantry_item(row: sqlite3.Row) -> dict[str, Any]:
         "protein": row["protein"],
         "carbs": row["carbs"],
         "sugar": row["sugar"],
+        "grams_per_cup": row["grams_per_cup"],
     }
 
 
@@ -48,6 +79,7 @@ def _serialize_history_entry(row: sqlite3.Row) -> dict[str, Any]:
         "store": row["store"],
         "lot_number": row["lot_number"],
         "cost": row["cost"],
+        "notes": row["notes"],
         "created_at": row["created_at"],
     }
 
@@ -56,7 +88,7 @@ def _fetch_pantry_items(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
         SELECT pi.*, i.serving_size, i.serving_measurement,
-               i.calories, i.protein, i.carbs, i.sugar
+               i.calories, i.protein, i.carbs, i.sugar, i.grams_per_cup
         FROM pantry_items pi
         INNER JOIN ingredients i ON i.id = pi.ingredient_id
         ORDER BY pi.ingredient_name COLLATE NOCASE ASC
@@ -69,7 +101,7 @@ def _fetch_pantry_item(conn: sqlite3.Connection, pantry_id: int) -> dict[str, An
     row = conn.execute(
         """
         SELECT pi.*, i.serving_size, i.serving_measurement,
-               i.calories, i.protein, i.carbs, i.sugar
+               i.calories, i.protein, i.carbs, i.sugar, i.grams_per_cup
         FROM pantry_items pi
         INNER JOIN ingredients i ON i.id = pi.ingredient_id
         WHERE pi.id = ?
@@ -79,27 +111,158 @@ def _fetch_pantry_item(conn: sqlite3.Connection, pantry_id: int) -> dict[str, An
     return _serialize_pantry_item(row) if row else None
 
 
-def _log_history(conn: sqlite3.Connection, action: str, data: dict[str, Any]) -> None:
+def log_history(
+    conn: sqlite3.Connection,
+    action: str,
+    data: Mapping[str, Any],
+    *,
+    notes: str = "",
+) -> None:
+    """Append an audit row to pantry_history."""
     conn.execute(
         """
         INSERT INTO pantry_history
             (ingredient_id, ingredient_name, action, quantity, measurement,
-             brand, product, store, lot_number, cost)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             brand, product, store, lot_number, cost, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            data["ingredient_id"],
+            data.get("ingredient_id"),
             data["ingredient_name"],
             action,
-            data["quantity"],
-            data["measurement"],
-            data["brand"],
-            data["product"],
-            data["store"],
-            data["lot_number"],
-            data["cost"],
+            float(data.get("quantity", 0)),
+            str(data.get("measurement", "")),
+            str(data.get("brand", "")),
+            str(data.get("product", "")),
+            str(data.get("store", "")),
+            str(data.get("lot_number", "")),
+            float(data.get("cost", 0)),
+            notes[:255],
         ),
     )
+
+
+def deduct_ingredients_from_pantry(
+    conn: sqlite3.Connection,
+    usages: Iterable[Mapping[str, Any]],
+    *,
+    note: str,
+) -> dict[str, Any]:
+    """Subtract used recipe ingredients from matching pantry stock and log 'bake' history.
+
+    Each usage item must provide 'ingredient_name', 'quantity', 'measurement',
+    and optionally 'ingredient_id'.
+    """
+    deducted: list[dict[str, Any]] = []
+    not_in_pantry: list[str] = []
+    unit_mismatches: list[dict[str, Any]] = []
+    low_stock_alerts: list[dict[str, Any]] = []
+
+    # Aggregate multiple usages of the same ingredient within a bake (e.g. multi-recipe plan).
+    pantry_rows = conn.execute(
+        """
+        SELECT pi.*, i.grams_per_cup
+        FROM pantry_items pi
+        INNER JOIN ingredients i ON i.id = pi.ingredient_id
+        """
+    ).fetchall()
+    pantry_by_id = {r["ingredient_id"]: dict(r) for r in pantry_rows}
+    pantry_by_name = {r["ingredient_name"].casefold(): dict(r) for r in pantry_rows}
+
+    for usage in usages:
+        qty = float(usage["quantity"])
+        if qty <= 0:
+            continue
+        ing_name = str(usage["ingredient_name"])
+        used_unit = str(usage["measurement"])
+        ing_id = usage.get("ingredient_id")
+
+        pantry_row = None
+        if ing_id is not None and int(ing_id) in pantry_by_id:
+            pantry_row = pantry_by_id[int(ing_id)]
+        elif ing_name.casefold() in pantry_by_name:
+            pantry_row = pantry_by_name[ing_name.casefold()]
+
+        if pantry_row is None:
+            if ing_name not in not_in_pantry:
+                not_in_pantry.append(ing_name)
+            continue
+
+        pantry_unit = str(pantry_row["measurement"])
+        density = pantry_row["grams_per_cup"]
+
+        if not units.units_compatible(used_unit, pantry_unit, density):
+            unit_mismatches.append(
+                {
+                    "ingredient_name": pantry_row["ingredient_name"],
+                    "used": f"{qty:g} {used_unit}",
+                    "pantry_unit": pantry_unit,
+                }
+            )
+            continue
+
+        converted_used = units.convert_measurement(qty, used_unit, pantry_unit, density)
+        before_qty = float(pantry_row["quantity"])
+        after_qty = round(max(0.0, before_qty - converted_used), 2)
+        actual_deducted = round(before_qty - after_qty, 2)
+
+        # Keep in-memory state in sync if the same ingredient appears multiple times in one plan.
+        pantry_row["quantity"] = after_qty
+        pantry_by_id[pantry_row["ingredient_id"]]["quantity"] = after_qty
+        pantry_by_name[pantry_row["ingredient_name"].casefold()]["quantity"] = after_qty
+
+        conn.execute(
+            """
+            UPDATE pantry_items
+            SET quantity = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (after_qty, pantry_row["id"]),
+        )
+        log_history(
+            conn,
+            "bake",
+            {
+                "ingredient_id": pantry_row["ingredient_id"],
+                "ingredient_name": pantry_row["ingredient_name"],
+                "quantity": round(converted_used, 2),
+                "measurement": pantry_unit,
+                "brand": pantry_row["brand"],
+                "product": pantry_row["product"],
+                "store": pantry_row["store"],
+                "lot_number": pantry_row["lot_number"],
+                "cost": 0.0,
+            },
+            notes=note,
+        )
+
+        deducted.append(
+            {
+                "ingredient_name": pantry_row["ingredient_name"],
+                "deducted": round(converted_used, 2),
+                "actual_deducted": actual_deducted,
+                "measurement": pantry_unit,
+                "remaining": after_qty,
+            }
+        )
+
+        low_thresh = pantry_row["low_stock_threshold"]
+        if (low_thresh is not None and after_qty <= float(low_thresh)) or after_qty == 0:
+            low_stock_alerts.append(
+                {
+                    "ingredient_name": pantry_row["ingredient_name"],
+                    "remaining": after_qty,
+                    "measurement": pantry_unit,
+                }
+            )
+
+    conn.commit()
+    return {
+        "deducted": deducted,
+        "not_in_pantry": not_in_pantry,
+        "unit_mismatches": unit_mismatches,
+        "low_stock_alerts": low_stock_alerts,
+    }
 
 
 def _validate_pantry_payload(
@@ -147,6 +310,24 @@ def _validate_pantry_payload(
         if not math.isfinite(cost) or cost < 0:
             return None, "Cost cannot be negative."
 
+    raw_exp = str(payload.get("expiration_date", "") or "").strip()
+    if raw_exp:
+        try:
+            date.fromisoformat(raw_exp)
+        except ValueError:
+            return None, "Expiration date must be a valid YYYY-MM-DD date."
+
+    raw_thresh = payload.get("low_stock_threshold")
+    if raw_thresh is None or (isinstance(raw_thresh, str) and raw_thresh.strip() == ""):
+        low_stock_threshold = None
+    else:
+        try:
+            low_stock_threshold = float(raw_thresh)
+        except (TypeError, ValueError):
+            return None, "Low-stock threshold must be a valid number."
+        if not math.isfinite(low_stock_threshold) or low_stock_threshold < 0:
+            return None, "Low-stock threshold cannot be negative."
+
     def _clean_text(key: str, max_len: int = 255) -> str:
         return str(payload.get(key, "") or "").strip()[:max_len]
 
@@ -160,6 +341,8 @@ def _validate_pantry_payload(
         "product": _clean_text("product"),
         "store": _clean_text("store"),
         "lot_number": _clean_text("lot_number", 100),
+        "expiration_date": raw_exp,
+        "low_stock_threshold": low_stock_threshold,
     }, None
 
 
@@ -179,6 +362,7 @@ def pantry_page():
             "protein": r["protein"],
             "carbs": r["carbs"],
             "sugar": r["sugar"],
+            "grams_per_cup": r["grams_per_cup"],
         }
         for r in ing_rows
     ]
@@ -234,6 +418,8 @@ def api_upsert_pantry_item():
                 brand = ?,
                 product = ?,
                 lot_number = ?,
+                expiration_date = ?,
+                low_stock_threshold = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
             """,
@@ -246,10 +432,12 @@ def api_upsert_pantry_item():
                 data["brand"],
                 data["product"],
                 data["lot_number"],
+                data["expiration_date"],
+                data["low_stock_threshold"],
                 pantry_id,
             ),
         )
-        _log_history(conn, "update", data)
+        log_history(conn, "update", data)
         conn.commit()
         return jsonify(
             {"ok": True, "action": "updated", "item": _fetch_pantry_item(conn, pantry_id)}
@@ -259,8 +447,8 @@ def api_upsert_pantry_item():
         """
         INSERT INTO pantry_items
             (ingredient_id, ingredient_name, quantity, measurement,
-             cost, store, brand, product, lot_number)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             cost, store, brand, product, lot_number, expiration_date, low_stock_threshold)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             data["ingredient_id"],
@@ -272,11 +460,13 @@ def api_upsert_pantry_item():
             data["brand"],
             data["product"],
             data["lot_number"],
+            data["expiration_date"],
+            data["low_stock_threshold"],
         ),
     )
     pantry_id = cur.lastrowid
     assert pantry_id is not None
-    _log_history(conn, "add", data)
+    log_history(conn, "add", data)
     conn.commit()
     return jsonify(
         {"ok": True, "action": "added", "item": _fetch_pantry_item(conn, pantry_id)}
@@ -309,6 +499,8 @@ def api_update_pantry_item(pantry_id: int):
                 brand = ?,
                 product = ?,
                 lot_number = ?,
+                expiration_date = ?,
+                low_stock_threshold = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
             """,
@@ -322,10 +514,12 @@ def api_update_pantry_item(pantry_id: int):
                 data["brand"],
                 data["product"],
                 data["lot_number"],
+                data["expiration_date"],
+                data["low_stock_threshold"],
                 pantry_id,
             ),
         )
-        _log_history(conn, "update", data)
+        log_history(conn, "update", data)
         conn.commit()
     except sqlite3.IntegrityError:
         conn.rollback()
@@ -351,7 +545,7 @@ def api_delete_pantry_item(pantry_id: int):
         return jsonify({"ok": False, "error": "Pantry item not found."}), 404
 
     conn.execute("DELETE FROM pantry_items WHERE id = ?", (pantry_id,))
-    _log_history(
+    log_history(
         conn,
         "delete",
         {

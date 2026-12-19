@@ -8,7 +8,7 @@ from typing import Any
 
 from flask import Blueprint, abort, jsonify, render_template, request
 
-from . import db, units
+from . import db, pantry, units
 
 bp = Blueprint("recipes", __name__)
 
@@ -104,6 +104,7 @@ def _all_ingredients_for_form(conn: sqlite3.Connection) -> list[dict[str, Any]]:
             "carbs": r["carbs"],
             "sugar": r["sugar"],
             "cost_per_unit": r["cost_per_unit"],
+            "grams_per_cup": r["grams_per_cup"],
         }
         for r in rows
     ]
@@ -501,3 +502,44 @@ def api_delete_recipe(recipe_id: int):
     if cur.rowcount == 0:
         return jsonify({"ok": False, "error": "Recipe not found."}), 404
     return jsonify({"ok": True, "deleted_id": recipe_id})
+
+
+@bp.route("/api/recipes/<int:recipe_id>/bake", methods=["POST"])
+def api_bake_recipe(recipe_id: int):
+    """Deduct a recipe's ingredients (optionally scaled to target servings) from pantry stock."""
+    conn = db.get_db()
+    recipe = get_full_recipe(conn, recipe_id)
+    if recipe is None:
+        return jsonify({"ok": False, "error": "Recipe not found."}), 404
+
+    payload = request.get_json(silent=True) or {}
+    original_servings = max(1, int(recipe["servings"]))
+    target_servings = original_servings
+    if isinstance(payload, dict) and payload.get("servings") is not None:
+        try:
+            target_servings = int(payload["servings"])
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "error": "Servings must be a whole number."}), 400
+        if target_servings < 1:
+            return jsonify({"ok": False, "error": "Servings must be at least 1."}), 400
+
+    scale = target_servings / original_servings
+    usages = [
+        {
+            "ingredient_id": ing["ingredient_id"],
+            "ingredient_name": ing["ingredient_name"],
+            "quantity": float(ing["quantity"]) * scale,
+            "measurement": ing["measurement"],
+        }
+        for ing in recipe["ingredients"]
+    ]
+    note = f"Baked: {recipe['name']} ({target_servings} srv)"
+    result = pantry.deduct_ingredients_from_pantry(conn, usages, note=note)
+    return jsonify(
+        {
+            "ok": True,
+            "recipe_name": recipe["name"],
+            "servings": target_servings,
+            "result": result,
+        }
+    )

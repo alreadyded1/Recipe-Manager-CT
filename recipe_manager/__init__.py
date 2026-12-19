@@ -13,7 +13,7 @@ from werkzeug.security import generate_password_hash
 
 from . import auth, baking_plans, db, ingredients, pantry, recipes, routes
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 
 def _load_or_create_secret_key(instance_path: Path) -> str:

@@ -24,6 +24,7 @@ def _serialize_ingredient(row: sqlite3.Row) -> dict[str, Any]:
         "carbs": row["carbs"],
         "sugar": row["sugar"],
         "cost_per_unit": row["cost_per_unit"],
+        "grams_per_cup": row["grams_per_cup"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -100,6 +101,16 @@ def _validate_ingredient_payload(payload: Any) -> tuple[dict[str, Any] | None, s
     if err:
         return None, err
 
+    raw_gpc = payload.get("grams_per_cup")
+    if raw_gpc is None or (isinstance(raw_gpc, str) and raw_gpc.strip() == ""):
+        grams_per_cup = None
+    else:
+        grams_per_cup, err = _parse_float(
+            payload, "grams_per_cup", required=True, min_value=0.0, strictly_positive=True
+        )
+        if err:
+            return None, "Weight per cup (grams) must be greater than 0."
+
     return {
         "name": name,
         "serving_size": serving_size,
@@ -109,6 +120,7 @@ def _validate_ingredient_payload(payload: Any) -> tuple[dict[str, Any] | None, s
         "carbs": carbs,
         "sugar": sugar,
         "cost_per_unit": cost_per_unit,
+        "grams_per_cup": grams_per_cup,
     }, None
 
 
@@ -169,8 +181,8 @@ def api_create_ingredient():
         cur = conn.execute(
             """
             INSERT INTO ingredients
-                (name, serving_size, serving_measurement, calories, protein, carbs, sugar, cost_per_unit)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (name, serving_size, serving_measurement, calories, protein, carbs, sugar, cost_per_unit, grams_per_cup)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data["name"],
@@ -181,6 +193,7 @@ def api_create_ingredient():
                 data["carbs"],
                 data["sugar"],
                 data["cost_per_unit"],
+                data["grams_per_cup"],
             ),
         )
         conn.commit()
@@ -221,6 +234,7 @@ def api_update_ingredient(ingredient_id: int):
                 carbs = ?,
                 sugar = ?,
                 cost_per_unit = ?,
+                grams_per_cup = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
             """,
@@ -233,6 +247,7 @@ def api_update_ingredient(ingredient_id: int):
                 data["carbs"],
                 data["sugar"],
                 data["cost_per_unit"],
+                data["grams_per_cup"],
                 ingredient_id,
             ),
         )
@@ -298,6 +313,8 @@ def api_calculate_nutrition():
         {
             "ok": True,
             "nutrition": {k: round(v, 4) for k, v in nutrition.items()},
-            "units_compatible": units.units_compatible(measurement, row["serving_measurement"]),
+            "units_compatible": units.units_compatible(
+                measurement, row["serving_measurement"], row["grams_per_cup"]
+            ),
         }
     )
